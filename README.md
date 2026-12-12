@@ -74,8 +74,9 @@ and supplies the private key as `/run/secrets/server_key`. Local file-backed
 Compose secrets are **not** an encrypted vault. Restrict host file permissions
 and access to the Docker daemon. Other runtimes can supply the same files.
 
-* `make cert` creates a localhost development certificate and P-256 key if
-  absent. It checks expiration but doesn't rotate credentials. To replace a
+* `make cert` creates a localhost development certificate signed with SHA-384
+  and a P-384 key if absent. Existing keys are reused regardless of curve.
+  It checks expiration but doesn't rotate credentials. To replace a
   development identity, stop the demo and move the old pair somewhere secure
   first. `make clean` removes only the generated DoD trust file.
 * `make build` builds the image without generating credentials. To use your

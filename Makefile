@@ -24,14 +24,14 @@ cert: certificate.pem
 	    echo 'Replace the expired/invalid certificate before starting NGINX.' >&2; exit 1; }
 
 certificate.pem: | key.pem
-	openssl req -new -x509 -sha256 -days 365 -key key.pem -out $@ \
+	openssl req -new -x509 -sha384 -days 365 -key key.pem -out $@ \
 	    -subj /CN=localhost -addext 'basicConstraints=critical,CA:FALSE' \
 	    -addext 'extendedKeyUsage=serverAuth' \
 	    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1'
 
 key.pem:
 	@test ! -e certificate.pem || { echo 'Missing key for certificate.pem' >&2; exit 1; }
-	umask 077; set -C; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 > $@
+	umask 077; set -C; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 > $@
 
 clean:
 	rm -f DoDRoots.crt
