@@ -1,4 +1,4 @@
-.PHONY: all build run stop logs cert clean roots update-roots
+.PHONY: all build run run-offline stop logs cert clean roots update-roots
 
 all: cert build
 
@@ -11,6 +11,10 @@ build: DoDRoots.crt
 
 run:
 	docker compose up -d --no-build
+
+run-offline:
+	@echo 'WARNING: isolated testing only; client revocation checks are disabled.'
+	docker compose -f compose.yaml -f examples/ocsp/compose.offline.yaml up -d --no-build
 
 stop:
 	docker compose down

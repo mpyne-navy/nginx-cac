@@ -1,0 +1,4 @@
+services:
+  nginx:
+    volumes:
+      - ./examples/ocsp/offline.conf:/etc/nginx/revocation.conf:ro

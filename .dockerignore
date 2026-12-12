@@ -1,5 +1,6 @@
 *
 !Dockerfile
 !default.conf
+!ocsp.conf
 !DoDRoots.crt
 !index.html

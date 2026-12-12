@@ -1,6 +1,7 @@
 # Check client certificates against local CRLs
 
-From the repository root, after `make`:
+This overlay replaces online OCSP with local CRLs. From the repository
+root, after `make`:
 
 ```sh
 export CLIENT_CRLS=/absolute/path/to/current-crls.pem
@@ -18,4 +19,4 @@ files after replacement so NGINX reads the new file. This example does not
 supply or automate maintenance of DoD CRLs.
 
 `make test` uses this overlay with two local CRLs and verifies that the same
-revoked certificate accepted by the baseline is denied with checking enabled.
+revoked certificate accepted by the offline test mode is denied with CRLs.

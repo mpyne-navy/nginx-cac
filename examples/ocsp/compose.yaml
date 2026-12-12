@@ -1,4 +1,0 @@
-services:
-  nginx:
-    volumes:
-      - ./examples/ocsp/ocsp.conf:/etc/nginx/http.d/ocsp.conf:ro

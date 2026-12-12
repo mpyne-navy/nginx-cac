@@ -30,7 +30,6 @@ start() {
     address=$(compose port nginx 443)
     url=https://$address/
 }
-start
 
 check() {
     expected=$1 label=$2
@@ -48,6 +47,8 @@ client() {
     check "$1" "$2" --cert "$TEST_DIR/$2.chain" --key "$TEST_DIR/$2.key"
 }
 
+echo 'Checking mTLS with the offline test overlay (no revocation checks)'
+start -f examples/ocsp/compose.offline.yaml
 check 400 'no certificate'
 grep -q 'No required SSL certificate' "$TEST_DIR/body"
 client 400 foreign
@@ -67,8 +68,7 @@ if curl -V | grep -qw HTTP2; then
     echo 'OK: negotiated HTTP/2'
 fi
 
-# The same credential works without revocation checking, but not with CRLs.
-echo 'Baseline: revocation checking is off'
+# Controls: without revocation checks these credentials are accepted.
 client 200 revoked
 client 200 no-aia
 # Mirror the DoD file: NGINX can now supply a missing intermediate itself.
@@ -79,8 +79,8 @@ start -f examples/crl/compose.yaml
 client 200 valid
 client 400 revoked
 
-echo 'Checking OCSP'
-start --profile ocsp -f examples/ocsp/compose.yaml
+echo 'Checking default leaf OCSP with the local responder'
+start --profile ocsp
 check 200 'valid leaf, server has intermediate' --cert "$TEST_DIR/valid.pem" --key "$TEST_DIR/valid.key"
 client 400 revoked
 client 400 no-aia
@@ -90,10 +90,11 @@ echo 'Responder offline: cached good vs. previously unseen certificate'
 client 200 valid
 client 400 unavailable
 
-echo 'Checking reverse proxy'
-start -f "$proxy"
+echo 'Checking reverse proxy with default OCSP'
+start --profile ocsp -f "$proxy"
 url=${url}app/
 check 400 'no certificate at /app/'
+client 400 revoked
 check 200 'authenticated upstream request' --cert "$TEST_DIR/valid.chain" --key "$TEST_DIR/valid.key" \
     -H 'X-Client-Verified: spoof' -H 'X-Client-DN: spoof' -H 'X-Client-Issuer: spoof' -H 'X-Client-Serial: spoof'
 grep -qx 'Verified: SUCCESS' "$TEST_DIR/body"

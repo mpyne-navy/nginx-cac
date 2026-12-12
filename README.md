@@ -12,11 +12,11 @@ ssl_verify_depth 4;
 ssl_client_certificate /etc/nginx/DoDRoots.crt;
 ```
 
-NGINX requires a client certificate and verifies its chain against the
-configured trust bundle before serving content. The sample uses TLS 1.2/1.3,
-HTTP/2 and server-side includes (SSI). **The baseline does not check revocation
-or restrict access to a particular CAC profile.** A valid DoD chain is not an
-application authorization decision. See [client policy](docs/client-policy.md).
+NGINX requires a client certificate, verifies its chain against the DoD trust
+bundle and [checks the client leaf via OCSP](ocsp.conf) by default. The sample
+uses TLS 1.2/1.3, HTTP/2 and server-side includes (SSI). It's intended for DoD
+PKI clients including CACs, not a specific card profile. Authentication doesn't
+authorize a user to access an application. See [client policy](docs/client-policy.md).
 
 ## Try it without a CAC
 
@@ -37,6 +37,11 @@ access to Alpine and its packages, but no DoD download, card or existing
 credentials. The test CA is never added to the demo image or host trust store.
 
 ## Try it with a CAC
+
+By default the server needs DNS and HTTP access to the OCSP responder named
+in your authentication certificate. It sends the certificate serial and issuer
+identifiers to that responder. An uncached check that cannot establish good
+status denies access. See [checking OCSP](examples/ocsp/) for troubleshooting.
 
 ```sh
 make             # Development server identity, DoD trust bundle, nginx-cac:latest
@@ -65,6 +70,10 @@ DoD roots and intermediates in the OS/browser first.
 make logs        # Follow NGINX logs; Ctrl-C stops following
 make stop        # Remove the demo container and network
 ```
+
+For **isolated testing only**, `make run-offline` still requires a trusted
+client certificate but does **not** check revocation. `make run` restores OCSP.
+For disconnected sites that require revocation checking, use [CRLs](examples/crl/).
 
 ## Build once, supply the server identity at runtime
 
@@ -114,8 +123,8 @@ then `docker build --pull --no-cache -t nginx-cac:latest .`.
 
 Each example is an optional Compose overlay using the same TLS server:
 
-* [OCSP](examples/ocsp/) — check the client leaf online, including a CAC test checklist.
-* [CRLs](examples/crl/) — supply current revocation lists for the chain.
+* [Offline test](examples/ocsp/) — disable the default online check for isolated tests.
+* [CRLs](examples/crl/) — replace OCSP with local revocation lists for the chain.
 * [Reverse proxy](examples/reverse-proxy/) — pass verified identity to an isolated HTTP application.
 
 Before deploying, select approved trust anchors, credential and revocation

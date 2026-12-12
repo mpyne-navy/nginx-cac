@@ -7,6 +7,7 @@ RUN apk add --no-cache nginx \
 
 # The server certificate and key are mounted at runtime, not built in.
 COPY default.conf /etc/nginx/http.d/default.conf
+COPY ocsp.conf    /etc/nginx/revocation.conf
 COPY index.html   /www/data/index.html
 
 EXPOSE 443/tcp
