@@ -1,91 +1,124 @@
-# Introduction
+# Client certificate authentication with NGINX and the DoD PKI
 
-This is the barest possible NGINX configuration and
-[Docker](https://www.docker.com/) infrastructure I could create that would
-enable developing a Web site that is protected using [client
-TLS](https://en.wikipedia.org/wiki/Transport_Layer_Security#Client-authenticated_TLS_handshake)
-using the [DoD public key infrastructure
-(PKI)](https://public.cyber.mil/pki-pke/admins/).
+A small, reproducible example of using stock NGINX as the TLS termination
+point for a site accessed with a Common Access Card (CAC). No special NGINX
+module, application framework or dedicated appliance is required.
 
-In other words, you can build CAC-protected web sites using NGINX as the SSL
-termination point, starting from this baseline.
+The core of [default.conf](default.conf) is three directives:
 
-# Building
+```nginx
+ssl_verify_client on;
+ssl_verify_depth 4;
+ssl_client_certificate /etc/nginx/DoDRoots.crt;
+```
 
-You should be on Linux, with the normal command line toolchain (shell,
-coreutils, etc.), along with curl, openssl and zip.
+NGINX requires a client certificate and verifies its chain against the
+configured trust bundle before serving content. The sample uses TLS 1.2/1.3,
+HTTP/2 and server-side includes (SSI). **The baseline does not check revocation
+or restrict access to a particular CAC profile.** A valid DoD chain is not an
+application authorization decision. See [client policy](docs/client-policy.md).
 
-Of course, you'll need Docker installed as well to actually build the Docker
-image and launch new containers.
+## Try it without a CAC
 
-To build, just run `make`.
+Use Linux with GNU Make, OpenSSL 3, curl, coreutils and Docker with BuildKit
+and a current `docker compose` plugin. The DoD build also needs `unzip`.
 
-This will:
+```sh
+make test
+```
 
-* Download the base Docker image (alpine),
-* Generate a new self-signed SSL cert,
-* Download the [DoD root
-  certs](https://public.cyber.mil/pki-pke/pkipke-document-library/?_dl_facet_pkipke_type=popular-dod-certs)
-  and wrap them into a single file (to serve as the trusted set of certificates
-  that can sign certificates presented by the CAC-holding client during TLS
-  session negotiation),
-* Install the new client CA and the new self-signed cert into the Docker image,
-* Install nginx and a simple config into the Docker image, along with a sample
-  index.html.
+This runs real HTTPS requests against a separate Compose project on a random
+loopback port. It creates a temporary server identity, test root, intermediate,
+clients, CRLs and OCSP responder. It checks missing, foreign, expired,
+wrong-purpose and incomplete credentials; a valid chain, headers and SSI;
+HTTP/2 when supported by curl; revocation, responder outages and proxy headers.
+It removes the fixtures and containers on exit. Initial image builds need
+access to Alpine and its packages, but no DoD download, card or existing
+credentials. The test CA is never added to the demo image or host trust store.
 
-By default the new Docker image is called "nginx-cac".
+## Try it with a CAC
 
-# Launching
+```sh
+make             # Development server identity, DoD trust bundle, nginx-cac:latest
+make run         # docker compose up -d --no-build
+docker compose ps
+```
 
-From there you can run it by using `make run`.
+Open **<https://localhost:8443/>**. Change the loopback port with e.g.
+`HTTPS_PORT=9443 make run`. If your browser doesn't already work with CAC
+sites, configure your smartcard reader, middleware (e.g. OpenSC) and appropriate
+DoD roots and intermediates in the OS/browser first.
 
-This will start a new container based on the image built, expose port 443
-(inside the container) to a random port on the host.
+1. The **server** presents a self-signed localhost certificate. Verify its
+   fingerprint (`openssl x509 -in certificate.pem -noout -sha256 -fingerprint`)
+   before making a temporary local exception. This is independent of client
+   authentication. Don't ignore certificate warnings on a real site.
+2. Select your **client** authentication certificate and enter the PIN if
+   prompted. Browser prompt order and caching vary. Use a fresh browser
+   session to change credentials.
+3. Expect “You did it!”, the subject and days remaining. The browser's network
+   inspector shows `X-Subject-DN` and `X-Client-Verified: SUCCESS`. Treat this
+   information as personal data. Without a certificate, expect HTTP 400 rather
+   than the demo page.
 
-Use `docker ps` to ensure the new container is actually running. If so, Docker
-will tell you which port on the host corresponds to port 443 in the guest.
+```sh
+make logs        # Follow NGINX logs; Ctrl-C stops following
+make stop        # Remove the demo container and network
+```
 
-# Testing
+## Build once, supply the server identity at runtime
 
-In my case I had Firefox already configured to be able to authenticate against
-CAC-enabled websites, using PCSC Lite, the CACKey middleware, and by installing
-the DoD root certs **and intermediate CA certs** into the NSS keystore.
+The [Alpine image](Dockerfile) contains NGINX, the demonstration and **public**
+DoD CA certificates. [Compose](compose.yaml) mounts the server chain read-only
+and supplies the private key as `/run/secrets/server_key`. Local file-backed
+Compose secrets are **not** an encrypted vault. Restrict host file permissions
+and access to the Docker daemon. Other runtimes can supply the same files.
 
-With "real" CAC sites already working, testing for me was a matter of going to
-`https://localhost:$PORT/` (replacing `$PORT` with the actual port on the host
-mapped to the guest's port 443).
+* `make cert` creates a localhost development certificate and P-256 key if
+  absent. It checks expiration but doesn't rotate credentials. To replace a
+  development identity, stop the demo and move the old pair somewhere secure
+  first. `make clean` removes only the generated DoD trust file.
+* `make build` builds the image without generating credentials. To use your
+  own identity, supply a PEM chain (leaf first) and matching key readable by
+  NGINX at startup. For example:
 
-I believe at this point it should already ask for the CAC PIN (as part of SSL
-mutual auth) and then show an error page that the site is untrusted.
+  ```sh
+  make build
+  SERVER_CERT=/secure/fullchain.pem SERVER_KEY=/secure/server.key make run
+  ```
 
-After confirming a security exception for the NGINX server's self-signed
-certificate (I made it a temporary exception but permanent should work as
-well), Firefox reloaded the page and this time you should see "It works!".
+  Recreate the container after replacing mounted files (`docker compose up
+  -d --force-recreate` with the same settings). No image rebuild is needed.
+* To ship the image with `docker save` / `docker load`, provide the Compose
+  file and provision a separate identity at the destination. **Older images
+  from this project contained a private key.** Rebuilding doesn't erase old
+  layers, exports or registry copies. Retire any credentials shared that way.
 
-If you look into the Developer Tools you should also see that NGINX has sent
-back your Subject Name information as a server response header.
+## Updating the trust bundle
 
-## Windows Testing
+`make roots` obtains the [DoD PKI distribution](https://public.cyber.mil/pki-pke/)
+when needed. `make update-roots` forces a fresh download. The [Makefile](Makefile)
+checks the combined DER PKCS#7 payload against a pinned SHA-256 digest before
+converting it to PEM and replacing `DoDRoots.crt`. Despite the filename, the
+bundle includes intermediate CAs. Rebuild and recreate after trust changes.
 
-I've also tested exporting the created Docker image (using
-`docker save nginx-cac:latest | gzip > nginx-cac.tar.gz`
-on the Linux host and using `docker load` on a Win10 machine to import the
-image).
+A changed distribution fails closed rather than silently changing whom the
+site trusts. The pin identifies the expected bytes, not the publisher. Before
+changing `DOD_SHA256`, validate the release against independently trusted DoD
+material and review the CA changes. Don't just copy a new hash from a download.
+To refresh the floating Alpine base and packages explicitly, use `make roots`
+then `docker build --pull --no-cache -t nginx-cac:latest .`.
 
-The container ran fine on Windows and I was also able to test with Firefox,
-Chrome, and Microsoft Edge (with success on all 3).
+## Beyond the baseline
 
-As with Linux, you need to make sure you've setup your smartcard infrastructure
-(in my case I used OpenSC with Firefox) and that you've installed the DoD root
-and intermediate certificates into each browser.
+Each example is an optional Compose overlay using the same TLS server:
 
-# Shutdown
+* [OCSP](examples/ocsp/) — check the client leaf online, including a CAC test checklist.
+* [CRLs](examples/crl/) — supply current revocation lists for the chain.
+* [Reverse proxy](examples/reverse-proxy/) — pass verified identity to an isolated HTTP application.
 
-Don't forget to shutdown the Docker container when you're done (Use `docker ps`
-to find the short name of the running container and then `docker stop
-$short-name` from there).
-
-# Why?????
-
-Because doing this all within DoD is so much harder than doing it in my off
-time. :(
+Before deploying, select approved trust anchors, credential and revocation
+policies, authorize users separately and protect the upstream connection.
+Replace the localhost identity, review TLS policy and HSTS for the real domain,
+remove identity echoes, and protect logs. This demonstration isn't a production
+DoD configuration or a compliance claim.
