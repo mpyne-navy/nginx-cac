@@ -36,6 +36,10 @@ authorityInfoAccess = OCSP;URI:http://responder:8888
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = serverAuth
+[ocsp_signer]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = critical,OCSPSigning
 EOF
 
 for ca in root unrelated; do
@@ -64,6 +68,7 @@ issue expired client -startdate 20000101000000Z -enddate 20000102000000Z
 issue wrong-purpose server_only
 issue unavailable client
 issue revoked client
+issue responder ocsp_signer
 openssl ca -config ca.conf -revoke revoked.pem
 openssl ca -config ca.conf -gencrl -crldays 1 -out issuer.crl
 cat root.crl issuer.crl > crls.pem

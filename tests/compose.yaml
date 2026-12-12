@@ -13,9 +13,10 @@ services:
       dockerfile: tests/Dockerfile
     volumes:
       - ${TEST_DIR}/issuer.pem:/pki/issuer.pem:ro
-      - ${TEST_DIR}/issuer.key:/pki/issuer.key:ro
+      - ${TEST_DIR}/responder.pem:/pki/responder.pem:ro
+      - ${TEST_DIR}/responder.key:/pki/responder.key:ro
       - ${TEST_DIR}/index.txt:/pki/index.txt:ro
     healthcheck:
-      test: openssl ocsp -issuer issuer.pem -serial 0x1000 -url http://127.0.0.1:8888 -VAfile issuer.pem -timeout 2
+      test: openssl ocsp -issuer issuer.pem -serial 0x1000 -url http://127.0.0.1:8888 -VAfile responder.pem -timeout 2
       interval: 1s
       retries: 10

@@ -32,6 +32,7 @@ certificates or raw logs when reporting results.
   can continue working during an outage; account for cache freshness and
   existing connections in your revocation policy.
 
-`make test` runs a private OpenSSL responder on the test network. It checks
-good, revoked, cached and uncached outage cases. This does not test DoD
-responder reachability, delegated signer chains or your card's AIA.
+`make test` runs an OpenSSL responder on the test network with its own
+delegated OCSP signing certificate, not the CA key. It checks good, revoked,
+cached and uncached outage cases. This does not test the actual DoD responder,
+its signer chain or your card's AIA.
