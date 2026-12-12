@@ -1,12 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head>
     <meta charset="utf-8">
-    <title>It works</title></head>
+    <title>Client certificate verified</title>
 
     <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 
-/* echo https://github.com/LeoColomb/perfectmotherf,,kingwebsite | sed s/,,/uc/ */
 body {
     max-width:650px;
     margin:40px auto;
@@ -33,21 +32,22 @@ h1,h2,h3 {
     }
 }
 </style>
+</head>
 
 <body>
 <h2>You did it!</h2>
 
 <p>You can look in the response headers from your browser’s development tools
-to see what information the server could provide about the CAC.</p>
+to see what information the server could provide about the client certificate.</p>
 
 <!--# if expr="$ssl_client_s_dn" -->
 
-<p>Your CAC certificate's subject identifier is: <b><!--# echo var="ssl_client_s_dn" --></b> which
-expires in <b><!--# echo var="ssl_client_v_remain" --></b> days.</p>
+<p>Subject: <b><!--# echo var="ssl_client_s_dn" encoding="entity" --></b>.<br>
+This certificate expires in <b><!--# echo var="ssl_client_v_remain" --></b> days.</p>
 
 <!--# else -->
 
-<p>Something was wrong reading the CAC certificate, or server-side includes were disabled.</p>
+<p>Something was wrong reading the client certificate, or server-side includes were disabled.</p>
 
 <!--# endif -->
 </body>
