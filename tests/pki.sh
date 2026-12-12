@@ -32,6 +32,10 @@ basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = clientAuth
 authorityInfoAccess = OCSP;URI:http://responder:8888
+[server_only]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
 EOF
 
 for ca in root unrelated; do
@@ -48,17 +52,18 @@ echo 1000 > serial
 # Root has no revocations. Generate its CRL while the database is empty.
 openssl ca -config ca.conf -gencrl -crldays 1 -cert root.pem -keyfile root.key -out root.crl
 issue() {
-    name=$1
-    shift
+    name=$1 profile=$2
+    shift 2
     request "$name"
-    openssl ca -batch -notext -config ca.conf -extensions client \
+    openssl ca -batch -notext -config ca.conf -extensions "$profile" \
         -in "$name.csr" -out "$name.pem" "$@"
     cat "$name.pem" issuer.pem > "$name.chain"
 }
-issue valid
-issue expired -startdate 20000101000000Z -enddate 20000102000000Z
-issue unavailable
-issue revoked
+issue valid client
+issue expired client -startdate 20000101000000Z -enddate 20000102000000Z
+issue wrong-purpose server_only
+issue unavailable client
+issue revoked client
 openssl ca -config ca.conf -revoke revoked.pem
 openssl ca -config ca.conf -gencrl -crldays 1 -out issuer.crl
 cat root.crl issuer.crl > crls.pem

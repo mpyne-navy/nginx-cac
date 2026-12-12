@@ -52,6 +52,8 @@ client 400 foreign
 grep -q 'SSL certificate error' "$TEST_DIR/body"
 client 400 expired
 grep -q 'SSL certificate error' "$TEST_DIR/body"
+client 400 wrong-purpose
+grep -q 'SSL certificate error' "$TEST_DIR/body"
 check 400 'missing intermediate' --cert "$TEST_DIR/valid.pem" --key "$TEST_DIR/valid.key"
 client 200 valid
 grep -qi '^x-client-verified: SUCCESS' "$TEST_DIR/headers"
