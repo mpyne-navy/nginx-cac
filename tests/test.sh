@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
-export COMPOSE_PROJECT_NAME=nginx-cac-test-$$ HTTPS_PORT=0
+export COMPOSE_PROJECT_NAME=nginx-cac-test-$$ HTTPS_PORT=0 TEST_TRUST=root.pem
 TEST_DIR=$(mktemp -d)
 export TEST_DIR SERVER_CERT=$TEST_DIR/certificate.pem SERVER_KEY=$TEST_DIR/key.pem
 export BACKEND_IMAGE=$COMPOSE_PROJECT_NAME-server
@@ -70,6 +70,9 @@ fi
 # The same credential works without revocation checking, but not with CRLs.
 echo 'Baseline: revocation checking is off'
 client 200 revoked
+client 200 no-aia
+# Mirror the DoD file: NGINX can now supply a missing intermediate itself.
+TEST_TRUST=bundle.pem
 export CLIENT_CRLS=$TEST_DIR/crls.pem
 echo 'Checking CRLs'
 start -f examples/crl/compose.yaml
@@ -78,8 +81,9 @@ client 400 revoked
 
 echo 'Checking OCSP'
 start --profile ocsp -f examples/ocsp/compose.yaml
-client 200 valid
+check 200 'valid leaf, server has intermediate' --cert "$TEST_DIR/valid.pem" --key "$TEST_DIR/valid.key"
 client 400 revoked
+client 400 no-aia
 # Use a fresh serial to avoid hitting the OCSP cache during the outage.
 compose --profile ocsp stop responder
 echo 'Responder offline: cached good vs. previously unseen certificate'

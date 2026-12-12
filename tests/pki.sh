@@ -32,6 +32,10 @@ basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = clientAuth
 authorityInfoAccess = OCSP;URI:http://responder:8888
+[no_aia]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = clientAuth
 [server_only]
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
@@ -50,6 +54,7 @@ done
 request issuer
 openssl x509 -req -in issuer.csr -CA root.pem -CAkey root.key -set_serial 1 \
     -days 2 -extfile ca.conf -extensions intermediate -out issuer.pem
+cat root.pem issuer.pem > bundle.pem
 
 : > index.txt
 echo 1000 > serial
@@ -66,6 +71,7 @@ issue() {
 issue valid client
 issue expired client -startdate 20000101000000Z -enddate 20000102000000Z
 issue wrong-purpose server_only
+issue no-aia no_aia
 issue unavailable client
 issue revoked client
 issue responder ocsp_signer

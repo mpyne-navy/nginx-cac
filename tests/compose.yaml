@@ -4,7 +4,7 @@ services:
     build:
       target: server
     volumes:
-      - ${TEST_DIR:?}/root.pem:/etc/nginx/DoDRoots.crt:ro
+      - ${TEST_DIR:?}/${TEST_TRUST:?}:/etc/nginx/DoDRoots.crt:ro
 
   responder:
     profiles: [ocsp]

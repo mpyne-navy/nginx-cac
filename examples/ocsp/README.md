@@ -23,7 +23,8 @@ certificates or raw logs when reporting results.
 * NGINX uses the OCSP URI in the certificate's Authority Information Access
   extension. Check for an HTTP OCSP URI on the selected **client** certificate
   (e.g. `openssl x509 -in public-client.pem -noout -ocsp_uri`). Don't infer it
-  from an intermediate. Allow DNS and HTTP access to approved responders;
+  from an intermediate. The local test confirms that a client without an
+  OCSP URI is rejected with this overlay. Allow DNS and HTTP access to approved responders;
   restrict outbound access appropriately. The example uses Compose's embedded
   DNS and IPv4. Adapt the resolver to your network.
 * An uncached check depends on a reachable responder and an acceptable signed
