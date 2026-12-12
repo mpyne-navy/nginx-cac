@@ -1,8 +1,27 @@
-.PHONY: all build run run-offline stop logs cert clean roots update-roots
+.PHONY: all help test build run run-offline stop logs cert clean roots update-roots
 
 all: cert build
 
-.PHONY: test
+help:
+	@printf '%s\n' \
+	    'Usage: make [target]' \
+	    '' \
+	    '  all           Prepare local credentials and build nginx-cac:latest (default)' \
+	    '  test          Exercise mTLS, OCSP, CRLs and the proxy without a CAC' \
+	    '  run           Start the built image with leaf OCSP at https://localhost:8443/' \
+	    '  run-offline   Test without revocation checks (still requires a trusted client)' \
+	    '  logs          Follow NGINX logs' \
+	    '  stop          Stop and remove the demo' \
+	    '' \
+	    '  cert          Prepare the localhost development certificate and key' \
+	    '  roots         Prepare the pinned DoD CA bundle if needed' \
+	    '  update-roots  Force a fresh download and verify the pin' \
+	    '  build         Build the image without generating server credentials' \
+	    '  clean         Remove DoDRoots.crt, preserving server credentials' \
+	    '  help          Show this help' \
+	    '' \
+	    'Runtime overrides: HTTPS_PORT, SERVER_CERT, SERVER_KEY (see README.md)'
+
 test:
 	sh tests/test.sh
 

@@ -22,6 +22,7 @@ authorize a user to access an application. See [client policy](docs/client-polic
 
 Use Linux with GNU Make, OpenSSL 3, curl, coreutils and Docker with BuildKit
 and a current `docker compose` plugin. The DoD build also needs `unzip`.
+Run `make help` to see the available targets and runtime overrides.
 
 ```sh
 make test
