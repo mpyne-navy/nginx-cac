@@ -1,10 +1,18 @@
-.PHONY: all run cert clean
+.PHONY: all build run stop logs cert clean
 
-all: cert DoDRoots.crt
+all: cert build
+
+build: DoDRoots.crt
 	docker build -t nginx-cac:latest .
 
 run:
-	docker run -d -P nginx-cac:latest
+	docker compose up -d --no-build
+
+stop:
+	docker compose down
+
+logs:
+	docker compose logs -f
 
 # Generate a self-signed certificate for the NGINX server side
 # Since I want it to use EC we have to generate the privkey separately
@@ -19,7 +27,7 @@ key.pem:
 	openssl ecparam -genkey -name prime256v1 -out key.pem
 
 clean:
-	@rm -f key.pem certificate.pem
+	rm -f DoDRoots.crt
 
 # See https://public.cyber.mil/pki-pke/pkipke-document-library/?_dl_facet_pkipke_type=popular-dod-certs
 # for instructions on how to obtain DoD PKI certs -- which are *not*

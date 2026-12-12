@@ -1,0 +1,19 @@
+services:
+  nginx:
+    image: nginx-cac:latest
+    build: .
+    ports:
+      - "127.0.0.1:${HTTPS_PORT:-8443}:443"
+    volumes:
+      - type: bind
+        source: ${SERVER_CERT:-./certificate.pem}
+        target: /etc/nginx/tls/certificate.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - server_key
+
+secrets:
+  server_key:
+    file: ${SERVER_KEY:-./key.pem}
