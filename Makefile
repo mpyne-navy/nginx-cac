@@ -2,6 +2,10 @@
 
 all: cert build
 
+.PHONY: test
+test:
+	sh tests/test.sh
+
 build: DoDRoots.crt
 	docker build -t nginx-cac:latest .
 

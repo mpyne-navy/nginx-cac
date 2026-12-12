@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+umask 077
+export COMPOSE_PROJECT_NAME=nginx-cac-test-$$ HTTPS_PORT=0
+TEST_DIR=$(mktemp -d)
+export TEST_DIR SERVER_CERT=$TEST_DIR/certificate.pem SERVER_KEY=$TEST_DIR/key.pem
+
+compose() {
+    docker compose --progress quiet -f compose.yaml -f tests/compose.yaml "$@"
+}
+cleanup() {
+    if [ "$?" != 0 ]; then compose logs >&2 || true; fi
+    compose down || true
+    docker image rm "$COMPOSE_PROJECT_NAME-server" >/dev/null 2>&1 || true
+    rm -rf "$TEST_DIR"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+make -C "$TEST_DIR" -f "$PWD/Makefile" cert
+script=$PWD/tests/pki.sh
+if ! (cd "$TEST_DIR" && sh "$script") > "$TEST_DIR/pki.log" 2>&1; then
+    cat "$TEST_DIR/pki.log" >&2
+    exit 1
+fi
+compose up -d --build --pull never
+url=https://$(compose port nginx 443)/
+
+check() {
+    expected=$1 label=$2
+    shift 2
+    status=$(curl -q -sS --noproxy '*' --max-time 10 --retry 3 --retry-connrefused \
+        --cacert "$SERVER_CERT" -D "$TEST_DIR/headers" -o "$TEST_DIR/body" \
+        -w '%{http_code}' "$@" "$url")
+    if [ "$status" != "$expected" ]; then
+        echo "$label: expected $expected, got $status" >&2
+        exit 1
+    fi
+    echo "OK: $label ($status)"
+}
+client() {
+    check "$1" "$2" --cert "$TEST_DIR/$2.chain" --key "$TEST_DIR/$2.key"
+}
+
+check 400 'no certificate'
+grep -q 'No required SSL certificate' "$TEST_DIR/body"
+client 400 foreign
+grep -q 'SSL certificate error' "$TEST_DIR/body"
+client 400 expired
+grep -q 'SSL certificate error' "$TEST_DIR/body"
+check 400 'missing intermediate' --cert "$TEST_DIR/valid.pem" --key "$TEST_DIR/valid.key"
+client 200 valid
+grep -qi '^x-client-verified: SUCCESS' "$TEST_DIR/headers"
+grep -qi '^x-subject-dn: CN=valid' "$TEST_DIR/headers"
+grep -q '<b>CN=valid</b>' "$TEST_DIR/body"
+echo 'OK: authenticated identity in headers and SSI'
+if curl -V | grep -qw HTTP2; then
+    grep -q '^HTTP/2 200' "$TEST_DIR/headers"
+    echo 'OK: negotiated HTTP/2'
+fi

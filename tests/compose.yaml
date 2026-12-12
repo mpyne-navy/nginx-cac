@@ -1,0 +1,7 @@
+services:
+  nginx:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    build:
+      target: server
+    volumes:
+      - ${TEST_DIR:?}/root.pem:/etc/nginx/DoDRoots.crt:ro
