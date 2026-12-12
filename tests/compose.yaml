@@ -8,7 +8,9 @@ services:
 
   responder:
     profiles: [ocsp]
-    build: ./tests
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
     volumes:
       - ${TEST_DIR}/issuer.pem:/pki/issuer.pem:ro
       - ${TEST_DIR}/issuer.key:/pki/issuer.key:ro

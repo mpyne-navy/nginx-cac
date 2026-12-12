@@ -1,4 +1,8 @@
 *.pem
 *.crt
 *.zip
-.gitignore
+*.key
+*.p12
+*.pfx
+.env
+.roots.*/

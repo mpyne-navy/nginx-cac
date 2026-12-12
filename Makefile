@@ -31,7 +31,7 @@ certificate.pem: | key.pem
 
 key.pem:
 	@test ! -e certificate.pem || { echo 'Missing key for certificate.pem' >&2; exit 1; }
-	umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out $@
+	umask 077; set -C; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 > $@
 
 clean:
 	rm -f DoDRoots.crt

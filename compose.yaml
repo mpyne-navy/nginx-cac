@@ -1,6 +1,7 @@
 services:
   nginx:
     image: nginx-cac:latest
+    pull_policy: never
     build: .
     ports:
       - "127.0.0.1:${HTTPS_PORT:-8443}:443"
