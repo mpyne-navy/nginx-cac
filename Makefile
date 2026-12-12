@@ -1,4 +1,4 @@
-.PHONY: all build run stop logs cert clean
+.PHONY: all build run stop logs cert clean roots update-roots
 
 all: cert build
 
@@ -32,28 +32,22 @@ key.pem:
 clean:
 	rm -f DoDRoots.crt
 
-# See https://public.cyber.mil/pki-pke/pkipke-document-library/?_dl_facet_pkipke_type=popular-dod-certs
-# for instructions on how to obtain DoD PKI certs -- which are *not*
-# CAC-firewalled. The ZIP file they link you to includes the raw DoD Root certs
-# in various formats.
+roots: DoDRoots.crt
 
-# File name format *inside* the ZIP file
-ROOT_CERTS := Certificates_PKCS7_v5_14_DoD
+update-roots:
+	$(MAKE) -B roots
 
-# Format of the ZIP file name itself
-ROOT_CERTS_FILE_NAME := unclass-certificates_pkcs7_DoD
-#ROOT_CERTS_FILE_NAME := $(shell echo $(ROOT_CERTS) | tr A-Z. a-z- )
+# Pin the combined DER bundle (v5.14), not the ZIP's metadata or filenames.
+# Review changes to the trust set before updating this digest.
+DOD_URL := https://dl.dod.cyber.mil/wp-content/uploads/pki-pke/zip/unclass-certificates_pkcs7_DoD.zip
+DOD_SHA256 := 7257ea051ac0c5c9b66eafc0e36cf959e68f4cfa4ba7d867b01c5dea1c22b963
 
-# Current versions of the DoD PKI distro contain all the certs in a pkcs7 bundle,
-# which NGINX doesn't handle natively, but is not too difficult to have openssl
-# convert into a bunch of concatenated individual PEM-format certs.
-# unzip -p is used to dump directly to stdout
-DoDRoots.crt: $(ROOT_CERTS_FILE_NAME).zip
-	unzip -p "$<" '$(ROOT_CERTS)/$(ROOT_CERTS).der.p7b' | openssl pkcs7 -inform der -out "$@" -print_certs
-
-# As of 2019-06-27 this worked
-# As of 2022-04-25 this still works
-# As of 2024-05-27 this needed updates to match latest DoD certs version and
-#                  change in layout from PEM-encoded to DER-encoded certs
-$(ROOT_CERTS_FILE_NAME).zip:
-	curl -s -o "$@" "https://dl.dod.cyber.mil/wp-content/uploads/pki-pke/zip/$@"
+# Stage beside the destination so even a failed refresh preserves the old file.
+DoDRoots.crt: Makefile
+	@set -eu; dir=$$(mktemp -d .roots.XXXXXXXX); \
+	trap 'rm -rf "$$dir"' EXIT; \
+	curl -fsSL --proto '=https' -o "$$dir/dod.zip" '$(DOD_URL)'; \
+	unzip -p "$$dir/dod.zip" '*/Certificates_PKCS7_v*_DoD.der.p7b' > "$$dir/dod.der"; \
+	echo "$(DOD_SHA256)  $$dir/dod.der" | sha256sum -c -; \
+	openssl pkcs7 -inform DER -in "$$dir/dod.der" -print_certs -out "$$dir/roots.crt"; \
+	mv "$$dir/roots.crt" $@
