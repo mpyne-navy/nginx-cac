@@ -44,6 +44,8 @@ openssl x509 -req -in issuer.csr -CA root.pem -CAkey root.key -set_serial 1 \
 
 : > index.txt
 echo 1000 > serial
+# Root has no revocations. Generate its CRL while the database is empty.
+openssl ca -config ca.conf -gencrl -crldays 1 -cert root.pem -keyfile root.key -out root.crl
 issue() {
     name=$1
     shift
@@ -54,6 +56,10 @@ issue() {
 }
 issue valid
 issue expired -startdate 20000101000000Z -enddate 20000102000000Z
+issue revoked
+openssl ca -config ca.conf -revoke revoked.pem
+openssl ca -config ca.conf -gencrl -crldays 1 -out issuer.crl
+cat root.crl issuer.crl > crls.pem
 
 request foreign
 openssl x509 -req -in foreign.csr -CA unrelated.pem -CAkey unrelated.key -set_serial 2 \

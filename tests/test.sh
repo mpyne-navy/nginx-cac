@@ -23,8 +23,12 @@ if ! (cd "$TEST_DIR" && sh "$script") > "$TEST_DIR/pki.log" 2>&1; then
     cat "$TEST_DIR/pki.log" >&2
     exit 1
 fi
-compose up -d --build --pull never
-url=https://$(compose port nginx 443)/
+start() {
+    compose "$@" up -d --build --pull never
+    address=$(compose port nginx 443)
+    url=https://$address/
+}
+start
 
 check() {
     expected=$1 label=$2
@@ -58,3 +62,11 @@ if curl -V | grep -qw HTTP2; then
     grep -q '^HTTP/2 200' "$TEST_DIR/headers"
     echo 'OK: negotiated HTTP/2'
 fi
+
+# The same credential works without revocation checking, but not with CRLs.
+client 200 revoked
+export CLIENT_CRLS=$TEST_DIR/crls.pem
+echo 'Checking CRLs'
+start -f examples/crl/compose.yaml
+client 200 valid
+client 400 revoked

@@ -1,0 +1,5 @@
+services:
+  nginx:
+    volumes:
+      - ./examples/crl/crl.conf:/etc/nginx/http.d/crl.conf:ro
+      - ${CLIENT_CRLS:?Set CLIENT_CRLS to a PEM file of current issuer CRLs}:/etc/nginx/client-crls.pem:ro
