@@ -4,14 +4,16 @@ umask 077
 export COMPOSE_PROJECT_NAME=nginx-cac-test-$$ HTTPS_PORT=0
 TEST_DIR=$(mktemp -d)
 export TEST_DIR SERVER_CERT=$TEST_DIR/certificate.pem SERVER_KEY=$TEST_DIR/key.pem
+export BACKEND_IMAGE=$COMPOSE_PROJECT_NAME-server
+proxy=examples/reverse-proxy/compose.yaml
 
 compose() {
     docker compose --progress quiet -f compose.yaml -f tests/compose.yaml "$@"
 }
 cleanup() {
-    if [ "$?" != 0 ]; then compose --profile ocsp logs >&2 || true; fi
-    compose --profile ocsp down --rmi local || true
-    docker image rm "$COMPOSE_PROJECT_NAME-server" >/dev/null 2>&1 || true
+    if [ "$?" != 0 ]; then compose --profile ocsp -f "$proxy" logs >&2 || true; fi
+    compose --profile ocsp -f "$proxy" down --rmi local || true
+    docker image rm "$BACKEND_IMAGE" >/dev/null 2>&1 || true
     rm -rf "$TEST_DIR"
 }
 trap cleanup EXIT
@@ -83,3 +85,15 @@ compose --profile ocsp stop responder
 echo 'Responder offline: cached good vs. previously unseen certificate'
 client 200 valid
 client 400 unavailable
+
+echo 'Checking reverse proxy'
+start -f "$proxy"
+url=${url}app/
+check 400 'no certificate at /app/'
+check 200 'authenticated upstream request' --cert "$TEST_DIR/valid.chain" --key "$TEST_DIR/valid.key" \
+    -H 'X-Client-Verified: spoof' -H 'X-Client-DN: spoof' -H 'X-Client-Issuer: spoof' -H 'X-Client-Serial: spoof'
+grep -qx 'Verified: SUCCESS' "$TEST_DIR/body"
+grep -qx 'Subject: CN=valid' "$TEST_DIR/body"
+grep -qx 'Issuer: CN=issuer' "$TEST_DIR/body"
+grep -qx 'Serial: 1000' "$TEST_DIR/body"
+echo 'OK: upstream identity comes from TLS, not request headers'

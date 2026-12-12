@@ -1,0 +1,12 @@
+services:
+  nginx:
+    volumes:
+      - ./examples/reverse-proxy/app.conf:/etc/nginx/locations/app.conf:ro
+
+  # A second NGINX process stands in for the app. Share only the network
+  # namespace, not the TLS server's filesystem or secrets.
+  application:
+    image: ${BACKEND_IMAGE:-nginx-cac:latest}
+    network_mode: service:nginx
+    volumes:
+      - ./examples/reverse-proxy/backend.conf:/etc/nginx/http.d/default.conf:ro
