@@ -1,3 +1,6 @@
+# Follow Alpine releases intentionally. Rebuild with --pull --no-cache for updates.
+# To try the official nginx:alpine image instead, adapt the package setup,
+# configuration path (/etc/nginx/conf.d/) and entrypoint, then rerun make test.
 FROM alpine:latest AS server
 
 RUN apk add --no-cache nginx \
