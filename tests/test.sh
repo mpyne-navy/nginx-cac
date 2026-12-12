@@ -9,8 +9,8 @@ compose() {
     docker compose --progress quiet -f compose.yaml -f tests/compose.yaml "$@"
 }
 cleanup() {
-    if [ "$?" != 0 ]; then compose logs >&2 || true; fi
-    compose down || true
+    if [ "$?" != 0 ]; then compose --profile ocsp logs >&2 || true; fi
+    compose --profile ocsp down --rmi local || true
     docker image rm "$COMPOSE_PROJECT_NAME-server" >/dev/null 2>&1 || true
     rm -rf "$TEST_DIR"
 }
@@ -24,7 +24,7 @@ if ! (cd "$TEST_DIR" && sh "$script") > "$TEST_DIR/pki.log" 2>&1; then
     exit 1
 fi
 start() {
-    compose "$@" up -d --build --pull never
+    compose "$@" up --wait --wait-timeout 30 --build --pull never
     address=$(compose port nginx 443)
     url=https://$address/
 }
@@ -64,9 +64,20 @@ if curl -V | grep -qw HTTP2; then
 fi
 
 # The same credential works without revocation checking, but not with CRLs.
+echo 'Baseline: revocation checking is off'
 client 200 revoked
 export CLIENT_CRLS=$TEST_DIR/crls.pem
 echo 'Checking CRLs'
 start -f examples/crl/compose.yaml
 client 200 valid
 client 400 revoked
+
+echo 'Checking OCSP'
+start --profile ocsp -f examples/ocsp/compose.yaml
+client 200 valid
+client 400 revoked
+# Use a fresh serial to avoid hitting the OCSP cache during the outage.
+compose --profile ocsp stop responder
+echo 'Responder offline: cached good vs. previously unseen certificate'
+client 200 valid
+client 400 unavailable

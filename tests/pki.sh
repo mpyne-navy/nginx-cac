@@ -31,6 +31,7 @@ keyUsage = critical,keyCertSign,cRLSign
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = clientAuth
+authorityInfoAccess = OCSP;URI:http://responder:8888
 EOF
 
 for ca in root unrelated; do
@@ -56,6 +57,7 @@ issue() {
 }
 issue valid
 issue expired -startdate 20000101000000Z -enddate 20000102000000Z
+issue unavailable
 issue revoked
 openssl ca -config ca.conf -revoke revoked.pem
 openssl ca -config ca.conf -gencrl -crldays 1 -out issuer.crl
