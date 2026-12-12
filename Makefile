@@ -14,17 +14,20 @@ stop:
 logs:
 	docker compose logs -f
 
-# Generate a self-signed certificate for the NGINX server side
-# Since I want it to use EC we have to generate the privkey separately
+# Local development only. Never replace an existing identity based on mtime.
 cert: certificate.pem
-	
-certificate.pem: key.pem
-	openssl req -batch -sha256 -days 365             \
-	    -new -x509 -key key.pem -out certificate.pem \
-	    -subj "/C=US/ST=Vulcan/O=DemoClientSSL/CN=localhost"
+	@openssl x509 -in $< -noout -checkend 0 || { \
+	    echo 'Replace the expired/invalid certificate before starting NGINX.' >&2; exit 1; }
+
+certificate.pem: | key.pem
+	openssl req -new -x509 -sha256 -days 365 -key key.pem -out $@ \
+	    -subj /CN=localhost -addext 'basicConstraints=critical,CA:FALSE' \
+	    -addext 'extendedKeyUsage=serverAuth' \
+	    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1'
 
 key.pem:
-	openssl ecparam -genkey -name prime256v1 -out key.pem
+	@test ! -e certificate.pem || { echo 'Missing key for certificate.pem' >&2; exit 1; }
+	umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out $@
 
 clean:
 	rm -f DoDRoots.crt
